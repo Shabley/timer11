@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>포커스 타이머 · 뽀모도로 & 스톱워치</title>
+<style>
+  :root{
+    --bg:#0D1B2E; --panel:#122544; --panel-2:#0F1E38;
+    --cyan:#00C8E8; --blue:#1B8BC9; --green:#10B981;
+    --gold:#EAB308; --text:#E8EEF7; --muted:#7C8DA8;
+    --line:rgba(255,255,255,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif;
+    background:radial-gradient(1200px 600px at 70% -10%,rgba(0,200,232,.10),transparent 60%),var(--bg);
+    color:var(--text);min-height:100vh;padding:28px 16px 48px;
+  }
+  .wrap{max-width:1060px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,var(--cyan),var(--blue));
+    display:grid;place-items:center;font-size:20px}
+  h1{font-size:20px;font-weight:700;letter-spacing:-.3px}
+  h1 span{color:var(--muted);font-weight:500;font-size:13px;display:block;margin-top:2px;letter-spacing:.2px}
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px}
+  /* Tabs */
+  .tabs{display:flex;gap:8px;background:var(--panel-2);padding:6px;border-radius:14px;margin-bottom:22px}
+  .tab{flex:1;border:0;background:transparent;color:var(--muted);font-size:14px;font-weight:600;
+    padding:11px;border-radius:10px;cursor:pointer;transition:.2s;font-family:inherit}
+  .tab.active{background:linear-gradient(135deg,var(--cyan),var(--blue));color:#04121f}
+  .view{display:none}.view.active{display:block}
+  /* Ring */
+  .ring-wrap{display:flex;flex-direction:column;align-items:center;gap:18px}
+  .mode-pill{font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+    padding:6px 16px;border-radius:999px;background:rgba(0,200,232,.12);color:var(--cyan)}
+  .mode-pill.break{background:rgba(16,185,129,.14);color:var(--green)}
+  .ring{position:relative;width:300px;height:300px;max-width:78vw;max-height:78vw}
+  .ring svg{transform:rotate(-90deg);width:100%;height:100%}
+  .ring .track{fill:none;stroke:rgba(255,255,255,.06);stroke-width:12}
+  .ring .prog{fill:none;stroke:url(#g);stroke-width:12;stroke-linecap:round;
+    transition:stroke-dashoffset .35s linear}
+  .time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .time b{font-size:64px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1}
+  .time small{color:var(--muted);font-size:13px;margin-top:8px;letter-spacing:.5px}
+  .controls{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .btn{border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-family:inherit;
+    font-size:15px;font-weight:600;padding:13px 26px;border-radius:12px;cursor:pointer;transition:.18s}
+  .btn:hover{border-color:var(--cyan);transform:translateY(-1px)}
+  .btn.primary{background:linear-gradient(135deg,var(--cyan),var(--blue));color:#04121f;border:0}
+  .btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+  /* Settings + stats */
+  .set-row{display:flex;gap:14px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+  .set{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .set label{font-size:11px;color:var(--muted);letter-spacing:.5px}
+  .set input{width:76px;text-align:center;background:var(--panel-2);border:1px solid var(--line);
+    color:var(--text);font-size:16px;font-weight:700;padding:9px;border-radius:9px;font-family:inherit}
+  .tomatoes{margin-top:20px;text-align:center;font-size:22px;letter-spacing:3px;min-height:28px}
+  .tomatoes small{display:block;font-size:12px;color:var(--muted);letter-spacing:.5px;margin-top:4px}
+  /* Stopwatch */
+  .sw-time{text-align:center;font-size:60px;font-weight:800;font-variant-numeric:tabular-nums;
+    letter-spacing:-1px;padding:34px 0}
+  .sw-time .ms{color:var(--cyan);font-size:34px}
+  .laps{margin-top:20px;max-height:240px;overflow:auto}
+  .lap{display:flex;justify-content:space-between;padding:11px 4px;border-bottom:1px solid var(--line);
+    font-variant-numeric:tabular-nums;font-size:14px}
+  .lap span:first-child{color:var(--muted)}
+  .lap.best span:last-child{color:var(--green)}.lap.worst span:last-child{color:#F97316}
+  /* Side: tasks + stats */
+  h3{font-size:14px;font-weight:700;letter-spacing:.3px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  h3::before{content:"";width:4px;height:15px;background:var(--cyan);border-radius:2px}
+  .stat-cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px}
+  .stat{background:var(--panel-2);border:1px solid var(--line);border-radius:13px;padding:16px}
+  .stat b{font-size:28px;font-weight:800;color:var(--cyan);display:block}
+  .stat small{color:var(--muted);font-size:12px}
+  .add{display:flex;gap:8px;margin-bottom:14px}
+  .add input{flex:1;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    padding:11px 13px;border-radius:10px;font-size:14px;font-family:inherit}
+  .add input:focus{outline:none;border-color:var(--cyan)}
+  .add button{background:var(--cyan);color:#04121f;border:0;width:44px;border-radius:10px;
+    font-size:22px;cursor:pointer;font-weight:700}
+  .task{display:flex;align-items:center;gap:11px;padding:11px 4px;border-bottom:1px solid var(--line)}
+  .task input{width:19px;height:19px;accent-color:var(--green);cursor:pointer;flex-shrink:0}
+  .task span{flex:1;font-size:14px}
+  .task.done span{text-decoration:line-through;color:var(--muted)}
+  .task .del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:18px;padding:0 4px}
+  .task .del:hover{color:#EF4444}
+  .empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🍅</div>
+    <h1>포커스 타이머<span>25분 집중 · 5분 휴식 · 스톱워치</span></h1>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="pomo">뽀모도로</button>
+        <button class="tab" data-tab="sw">스톱워치</button>
+      </div>
+
+      <!-- POMODORO -->
+      <div class="view active" id="pomo">
+        <div class="ring-wrap">
+          <div class="mode-pill" id="modePill">집중 시간</div>
+          <div class="ring">
+            <svg viewBox="0 0 300 300">
+              <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#00C8E8"/><stop offset="1" stop-color="#1B8BC9"/>
+              </linearGradient></defs>
+              <circle class="track" cx="150" cy="150" r="132"/>
+              <circle class="prog" id="prog" cx="150" cy="150" r="132"/>
+            </svg>
+            <div class="time"><b id="pTime">25:00</b><small id="pLabel">시작을 눌러 집중하세요</small></div>
+          </div>
+          <div class="controls">
+            <button class="btn primary" id="pStart">시작</button>
+            <button class="btn" id="pReset">리셋</button>
+            <button class="btn" id="pSkip">건너뛰기</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set"><label>집중 (분)</label><input type="number" id="focusMin" value="25" min="1" max="90"></div>
+          <div class="set"><label>휴식 (분)</label><input type="number" id="breakMin" value="5" min="1" max="60"></div>
+        </div>
+        <div class="tomatoes" id="tomatoes">🍅×0<small>오늘 완료한 집중 세션</small></div>
+      </div>
+
+      <!-- STOPWATCH -->
+      <div class="view" id="sw">
+        <div class="sw-time"><span id="swTime">00:00:00</span><span class="ms" id="swMs">.00</span></div>
+        <div class="controls">
+          <button class="btn primary" id="swStart">시작</button>
+          <button class="btn" id="swLap">랩</button>
+          <button class="btn" id="swReset">리셋</button>
+        </div>
+        <div class="laps" id="laps"><div class="empty">랩 기록이 여기에 표시됩니다</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>오늘의 기록</h3>
+      <div class="stat-cards">
+        <div class="stat"><b id="sSessions">0</b><small>완료 세션</small></div>
+        <div class="stat"><b id="sMinutes">0분</b><small>총 집중 시간</small></div>
+      </div>
+      <h3>오늘의 할 일</h3>
+      <div class="add">
+        <input type="text" id="taskInput" placeholder="할 일을 입력하고 Enter" maxlength="60">
+        <button id="taskAdd">+</button>
+      </div>
+      <div id="taskList"><div class="empty">아직 할 일이 없습니다</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Sound (Web Audio, no external file) ---------- */
+let AC;
+function beep(times=3){
+  AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+  let t=AC.currentTime;
+  for(let i=0;i<times;i++){
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.connect(g);g.connect(AC.destination);
+    o.type='sine';o.frequency.value=i%2?660:880;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.02);
+    g.gain.exponentialRampToValueAtTime(.001,t+.32);
+    o.start(t);o.stop(t+.33);t+=.42;
+  }
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active');
+});
+
+/* ---------- Pomodoro ---------- */
+const R=132,C=2*Math.PI*R;
+const prog=document.getElementById('prog');
+prog.style.strokeDasharray=C;
+const pTime=document.getElementById('pTime'),pLabel=document.getElementById('pLabel'),
+      pill=document.getElementById('modePill'),pStartBtn=document.getElementById('pStart'),
+      focusIn=document.getElementById('focusMin'),breakIn=document.getElementById('breakMin');
+let isFocus=true,total=1500,left=1500,timer=null,running=false,sessions=0,focusSeconds=0;
+
+function fmt(s){const m=Math.floor(s/60),x=s%60;return `${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`}
+function draw(){
+  pTime.textContent=fmt(left);
+  prog.style.strokeDashoffset=C*(1-left/total);
+  document.title=(running?fmt(left)+' · ':'')+'포커스 타이머';
+}
+function setMode(focus){
+  isFocus=focus;
+  total=left=(focus?focusIn.value:breakIn.value)*60;
+  pill.textContent=focus?'집중 시간':'휴식 시간';
+  pill.classList.toggle('break',!focus);
+  prog.style.stroke=focus?'url(#g)':'var(--green)';
+  pLabel.textContent=focus?'몰입할 시간이에요':'잠시 쉬어가세요';
+  draw();
+}
+function tick(){
+  left--;draw();
+  if(left<=0){
+    clearInterval(timer);running=false;pStartBtn.textContent='시작';beep(isFocus?4:2);
+    if(isFocus){sessions++;focusSeconds+=total;updateStats();}
+    setMode(!isFocus);
+  }
+}
+pStartBtn.onclick=()=>{
+  if(running){clearInterval(timer);running=false;pStartBtn.textContent='시작';pLabel.textContent='일시정지됨';}
+  else{if(left<=0)setMode(isFocus);running=true;pStartBtn.textContent='일시정지';
+       pLabel.textContent=isFocus?'몰입할 시간이에요':'잠시 쉬어가세요';timer=setInterval(tick,1000);beep(1);}
+};
+document.getElementById('pReset').onclick=()=>{clearInterval(timer);running=false;pStartBtn.textContent='시작';setMode(true);pLabel.textContent='시작을 눌러 집중하세요';};
+document.getElementById('pSkip').onclick=()=>{clearInterval(timer);running=false;pStartBtn.textContent='시작';setMode(!isFocus);};
+focusIn.onchange=breakIn.onchange=()=>{if(!running)setMode(isFocus);};
+function updateStats(){
+  document.getElementById('sSessions').textContent=sessions;
+  document.getElementById('sMinutes').textContent=Math.round(focusSeconds/60)+'분';
+  document.getElementById('tomatoes').innerHTML='🍅×'+sessions+'<small>오늘 완료한 집중 세션</small>';
+}
+setMode(true);
+
+/* ---------- Stopwatch ---------- */
+const swTime=document.getElementById('swTime'),swMs=document.getElementById('swMs'),
+      swStart=document.getElementById('swStart'),lapsEl=document.getElementById('laps');
+let swRun=false,swStartT=0,swElapsed=0,swInt=null,laps=[];
+function swFmt(ms){
+  const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
+  return {main:`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`,
+          ms:'.'+String(Math.floor(ms%1000/10)).padStart(2,'0')};
+}
+function swRender(){const e=swElapsed+(swRun?Date.now()-swStartT:0),f=swFmt(e);swTime.textContent=f.main;swMs.textContent=f.ms;}
+swStart.onclick=()=>{
+  if(swRun){swElapsed+=Date.now()-swStartT;swRun=false;clearInterval(swInt);swStart.textContent='시작';}
+  else{swStartT=Date.now();swRun=true;swInt=setInterval(swRender,31);swStart.textContent='정지';}
+};
+document.getElementById('swLap').onclick=()=>{
+  if(!swRun&&swElapsed===0)return;
+  const e=swElapsed+(swRun?Date.now()-swStartT:0);laps.push(e);renderLaps();
+};
+document.getElementById('swReset').onclick=()=>{swRun=false;clearInterval(swInt);swElapsed=0;laps=[];swStart.textContent='시작';swRender();renderLaps();};
+function renderLaps(){
+  if(!laps.length){lapsEl.innerHTML='<div class="empty">랩 기록이 여기에 표시됩니다</div>';return;}
+  const diffs=laps.map((l,i)=>i?l-laps[i-1]:l);
+  const max=Math.max(...diffs),min=Math.min(...diffs);
+  lapsEl.innerHTML=laps.map((l,i)=>{
+    const f=swFmt(l),d=diffs[i];let cls='';
+    if(laps.length>1&&d===min)cls='best';if(laps.length>1&&d===max)cls='worst';
+    return `<div class="lap ${cls}"><span>랩 ${i+1}</span><span>${f.main}${f.ms}</span></div>`;
+  }).reverse().join('');
+}
+swRender();
+
+/* ---------- Tasks ---------- */
+const taskInput=document.getElementById('taskInput'),taskList=document.getElementById('taskList');
+let tasks=[];
+function renderTasks(){
+  if(!tasks.length){taskList.innerHTML='<div class="empty">아직 할 일이 없습니다</div>';return;}
+  taskList.innerHTML=tasks.map((t,i)=>
+    `<div class="task ${t.done?'done':''}">
+      <input type="checkbox" ${t.done?'checked':''} data-i="${i}">
+      <span>${t.text.replace(/</g,'&lt;')}</span>
+      <button class="del" data-i="${i}">×</button>
+    </div>`).join('');
+  taskList.querySelectorAll('input').forEach(c=>c.onchange=()=>{tasks[c.dataset.i].done=c.checked;renderTasks();});
+  taskList.querySelectorAll('.del').forEach(b=>b.onclick=()=>{tasks.splice(b.dataset.i,1);renderTasks();});
+}
+function addTask(){const v=taskInput.value.trim();if(!v)return;tasks.push({text:v,done:false});taskInput.value='';renderTasks();}
+document.getElementById('taskAdd').onclick=addTask;
+taskInput.onkeydown=e=>{if(e.key==='Enter')addTask();};
+</script>
+</body>
+</html>
